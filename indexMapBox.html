@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Radar de Ubicación - ProyectMapBox</title>
+
+    <script src="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.css" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --panel: #141414;
+            --border: rgba(255, 215, 0, 0.2);
+            --accent: #ffcc00; /* Amarillo / Oro */
+            --accent2: #ff0033; /* Rojo Intenso */
+            --accent3: #990011; /* Rojo Oscuro */
+            --text: #ffffff;
+            --muted: #666666;
+            --glow-yellow: rgba(255, 204, 0, 0.4);
+            --glow-red: rgba(255, 0, 51, 0.4);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Space Mono', monospace;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 10;
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(to bottom, rgba(10, 10, 10, 0.95), rgba(10, 10, 10, 0.7), transparent);
+            border-bottom: 2px solid var(--accent);
+            box-shadow: 0 4px 20px var(--glow-yellow);
+        }
+
+        #header h1 {
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 1.4rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+        }
+
+        #header h1 span {
+            color: var(--accent2);
+            background: linear-gradient(45deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 15px var(--glow-red);
+        }
+
+        #status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: 1px solid var(--accent3);
+            backdrop-filter: blur(5px);
+        }
+
+        #status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--muted);
+            transition: all 0.3s;
+        }
+
+        #status-dot.active {
+            background: var(--accent2);
+            box-shadow: 0 0 15px var(--accent2), 0 0 30px var(--accent2);
+            animation: pulse 1.2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.5;
+                transform: scale(1.3);
+            }
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .mapboxgl-canvas {
+            filter: contrast(1.1) brightness(0.9);
+        }
+
+        #panel {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            z-index: 10;
+            background: rgba(10, 10, 10, 0.9);
+            border: 1px solid var(--accent);
+            padding: 24px;
+            min-width: 260px;
+            backdrop-filter: blur(10px);
+            box-shadow: 10px 10px 0px var(--accent2);
+        }
+
+        .panel-label {
+            font-size: 0.65rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 4px;
+        }
+
+        .panel-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 18px;
+        }
+
+        .panel-value span {
+            color: var(--accent2);
+        }
+
+        #divider {
+            height: 1px;
+            background: var(--accent3);
+            margin: 15px 0;
+        }
+
+        #hora-val {
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        /* ESTILO NUEVO: Botón de Centrado Cyberpunk */
+        #btn-centrar {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            z-index: 10;
+            background: rgba(10, 10, 10, 0.9);
+            border: 2px solid var(--accent);
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            font-weight: 700;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 14px 20px;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            box-shadow: 5px 5px 0px var(--accent2);
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #btn-centrar:hover {
+            background: var(--accent);
+            color: var(--bg);
+            box-shadow: 0px 0px 15px var(--glow-yellow);
+        }
+
+        #btn-centrar:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px var(--accent2);
+        }
+
+        .custom-marker {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .marker-core {
+            width: 15px;
+            height: 15px;
+            background: var(--accent2);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 20px var(--accent2);
+        }
+
+        .marker-ring {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--accent);
+            border-radius: 50%;
+            animation: ringPulse 2s infinite;
+        }
+
+        @keyframes ringPulse {
+            0% {
+                transform: scale(0.5);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="header">
+        <h1>PROYECT<span>MAPBOX</span></h1>
+        <div id="status">
+            <div id="status-dot"></div>
+            <span id="status-text">Buscando señal...</span>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <button id="btn-centrar">UBI</button>
+
+    <div id="panel">
+        <div class="panel-label">Coordenada X (Lat)</div>
+        <div class="panel-value" id="lat-val"><span>—</span></div>
+        <div class="panel-label">Coordenada Y (Lng)</div>
+        <div class="panel-value" id="lng-val"><span>—</span></div>
+        <div id="divider"></div>
+        <div class="panel-label">Sincronización</div>
+        <div class="panel-value" id="hora-val">Esperando datos...</div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.5.0/firebase-app.js";
+        import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.5.0/firebase-firestore.js";
+
+        // Configuración de tu Firebase REAL (MiMapbox)
+        const firebaseConfig = {
+            apiKey: "AIzaSyDd27EQFng2lS0gAO3DAPc4FY9UhnKZ4Bw",
+            authDomain: "mimapbox.firebaseapp.com",
+            projectId: "mimapbox",
+            storageBucket: "mimapbox.firebasestorage.app",
+            messagingSenderId: "151318169211",
+            appId: "1:151318169211:web:CAMBIA_ESTO_SI_CREAS_APP_WEB"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // TU PUBLIC KEY DE MAPBOX
+        mapboxgl.accessToken = 'pk.eyJ1IjoidGhlc3RldmVudGwiLCJhIjoiY21wNGx5dTJ1MDFjejJybzh6b256bXJ4OSJ9.f8bSWmLPjRd2IwzJIB8F0g';
+
+        // Variables de respaldo para guardar la última coordenada válida recibida
+        let ultimaLat = -16.474749;
+        let ultimaLng = -68.117888;
+
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/dark-v11',
+            center: [ultimaLng, ultimaLat], // Centrado directo inicial
+            zoom: 15,
+            pitch: 45
+        });
+
+        // Aseguramos que los elementos visuales se creen tras cargar el mapa
+        const el = document.createElement('div');
+        el.className = 'custom-marker';
+        el.innerHTML = '<div class="marker-ring"></div><div class="marker-core"></div>';
+
+        const marker = new mapboxgl.Marker({ element: el })
+            .setLngLat([ultimaLng, ultimaLat])
+            .addTo(map);
+
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+
+        // ASIGNACIÓN LÓGICA: Acción del botón centrar
+        document.getElementById('btn-centrar').addEventListener('click', () => {
+            map.easeTo({
+                center: [ultimaLng, ultimaLat],
+                zoom: 16, // Zoom un poco más cerca al centrar
+                duration: 1200
+            });
+        });
+
+        // REFERENCIA A TU COLECCIÓN DE FIRESTORE
+        const ubicacionRef = doc(db, "ubica", "UserUbi");
+
+        onSnapshot(ubicacionRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                if (data.latitud && data.longitud) {
+
+                    // Limpieza estricta de espacios en blanco y caracteres extraños
+                    const lat = parseFloat(data.latitud.toString().replace(/[^0-9.-]/g, '').trim());
+                    const lng = parseFloat(data.longitud.toString().replace(/[^0-9.-]/g, '').trim());
+
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        // Guardamos las coordenadas globales para el botón de centrado
+                        ultimaLat = lat;
+                        ultimaLng = lng;
+
+                        marker.setLngLat([lng, lat]);
+                        map.easeTo({ center: [lng, lat], duration: 1000 });
+
+                        document.getElementById('lat-val').innerHTML = `<span>${lat.toFixed(6)}</span> N`;
+                        document.getElementById('lng-val').innerHTML = `<span>${lng.toFixed(6)}</span> E`;
+
+                        const updateTime = data.hora?.toDate ? data.hora.toDate() : new Date();
+                        document.getElementById('hora-val').textContent = updateTime.toLocaleTimeString();
+
+                        statusDot.classList.add('active');
+                        statusText.textContent = 'SEÑAL ACTIVA';
+                        statusText.style.color = 'var(--accent)';
+                    } else {
+                        statusText.textContent = 'ERROR FORMATO';
+                        console.error("No se pudo parsear a número:", data);
+                    }
+                }
+            } else {
+                statusText.textContent = 'SIN DATOS';
+                statusDot.classList.remove('active');
+            }
+        }, (error) => {
+            console.error("Error directo de Firestore:", error);
+            statusText.textContent = 'ERROR DE VÍNCULO';
+        });
+    </script>
+</body>
+
+</html>
